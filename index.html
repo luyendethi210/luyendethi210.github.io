@@ -142,7 +142,7 @@ function home(){view="home";clearInterval(t);app.className="wide";try{history.re
 const mons=[...new Set(exams.map(e=>e.mon||"Khác"))],lops=[...new Set(exams.map(e=>e.lop).filter(Boolean))],gr=[...new Set(["6","7","8","9","10","11","12",...lops])].sort((a,b)=>a-b),
 cnt=m=>m?exams.filter(e=>(e.mon||"Khác")===m).length:exams.length,monBtns=(cls)=>["",...mons].map(m=>`<button class="${cls}${m===fM?" on":""}" data-m="${esc(m)}">${m?esc(m):"Tất cả môn"}</button>`).join("");
 site.innerHTML=`<div class="hd"><div class="hd-in"><a class="brand" href="#" id="gohome">${LOGO}<span><b>Luyện Đề Thi</b><small>Chinh phục thành công</small></span></a><label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="fq" type="search" aria-label="Tìm đề" placeholder="Tìm đề, ví dụ: Toán 12, THPT 2026" value="${esc(fq)}"></label><div class="acct">${avatar()}<span class="who">${admin?"Giáo viên "+esc((me.displayName||"").split(" ").pop()):esc(getName()||"Học sinh")}</span>${admin?`<button class="ghost sm" id="out">Đăng xuất</button>`:`<button class="ghost sm" id="tl">Giáo viên đăng nhập</button>`}</div></div></div>`+
-`<nav class="nv"><div class="nv-in"><button class="nvb${fL?"":" on"}" data-l="">Tất cả lớp</button>${gr.map(l=>`<button class="nvb${l===fL?" on":""}" data-l="${esc(l)}">Lớp ${esc(l)}</button>`).join("")}</div></nav>`;
+`<nav class="nv"><div class="nv-in"><button class="nvb" id="ref">📘 Công thức</button><button class="nvb${fL?"":" on"}" data-l="">Tất cả lớp</button>${gr.map(l=>`<button class="nvb${l===fL?" on":""}" data-l="${esc(l)}">Lớp ${esc(l)}</button>`).join("")}</div></nav>`;
 app.innerHTML=`<div class="cols"><aside class="side"><h3>Môn học</h3><ul>${["",...mons].map(m=>`<li><button class="sl${m===fM?" on":""}" data-m="${esc(m)}"><span>${m?esc(m):"Tất cả môn"}</span><i>${cnt(m)}</i></button></li>`).join("")}</ul></aside>`+
 `<section class="mainc">${nbBanner()}<section class="hero"><span class="kicker">${FLAME} Luyện đề trực tuyến</span><h1>Luyện đề miễn phí, chấm điểm ngay</h1><p>Đề trắc nghiệm các môn cho học sinh cả nước. Làm bài trên điện thoại hay máy tính, nộp bài là biết điểm và xem lời giải từng câu.</p><ul class="feat"><li><b>Chấm ngay</b><span>Nộp bài là có điểm</span></li><li><b>Có lời giải</b><span>Xem từng câu</span></li><li><b>Miễn phí</b><span>Không cần đăng ký</span></li></ul><button class="heroBtn" id="golb">🏆 Xem bảng xếp hạng</button></section>`+
 (admin?`<div class="box"><h2>Thêm đề từ file Excel, CSV hoặc Word</h2><p class="muted">Excel/CSV: tải <a href="#" id="tpl">file mẫu</a>, điền câu hỏi rồi chọn file. Word (.docx): viết đề theo mẫu bên dưới.</p><details class="muted" style="margin:6px 0"><summary>Xem mẫu file Word</summary><pre style="white-space:pre-wrap;font-size:.85rem;margin:6px 0">Câu 1. 2 + 3 bằng bao nhiêu?
@@ -159,7 +159,7 @@ A. Huế   B. Hà Nội   C. Đà Nẵng   D. Cần Thơ
 `<div class="chips mob">${monBtns("chip")}</div><div class="sh"><h2 id="ttl"></h2><span class="muted" id="cnt"></span></div><div class="chips" id="tp"></div><div id="list"></div></section>`+
 `<aside class="rs">${lbHTML()}${statCard()}<div class="card"><h3>${FLAME} Đề mới thêm</h3>${exams.length?exams.slice(0,5).map(e=>`<button class="mini" data-id="${esc(e.id)}" style="--h:${hue(e.mon)}"><b>${esc(e.name)}</b><span class="meta"><span class="tag">${esc(e.mon||"Khác")}</span>${e.lop?`<span class="tag">Lớp ${esc(e.lop)}</span>`:""}</span></button>`).join(""):`<p class="muted">Chưa có đề nào.</p>`}</div><div class="card"><h3>Cách làm bài</h3><ol class="steps"><li>Chọn lớp và môn ở thanh phía trên.</li><li>Bấm vào đề, làm bài và theo dõi đồng hồ.</li><li>Nộp bài để xem điểm và lời giải từng câu.</li></ol></div></aside></div>`;
 foot.innerHTML=`<div class="ft"><span>© Luyện Đề Thi · Miễn phí cho học sinh cả nước</span><span>${FLAME} Chinh phục thành công</span></div>`;
-renderList();bindHead();
+renderList();bindHead();document.getElementById("ref").onclick=()=>refPage("Toán");
 document.getElementById("gohome").onclick=e=>{e.preventDefault();fM=fL=fq=fC="";home()};
 document.getElementById("fq").oninput=e=>{fq=e.target.value;renderList()};
 document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{fM=b.dataset.m;home()});
@@ -170,6 +170,24 @@ document.getElementById("golb").onclick=()=>document.getElementById("lb").scroll
 const nbg=document.getElementById("nbgo");if(nbg)nbg.onclick=nbStart;const cg=document.getElementById("chg");if(cg)cg.onclick=()=>askName();loadLB();
 if(admin){document.getElementById("add").onclick=addExam;document.getElementById("sc").onclick=scores;document.getElementById("seo").onclick=exportSeo;
 document.getElementById("tpl").onclick=e=>{e.preventDefault();tpl()};document.getElementById("xf").onchange=pickFile;document.getElementById("xadd").onclick=addFromFile}}
+const REF={
+"Toán":[
+["Hằng đẳng thức, phương trình bậc hai",["(a ± b)² = a² ± 2ab + b²","a² − b² = (a − b)(a + b)","a³ ± b³ = (a ± b)(a² ∓ ab + b²)","Δ = b² − 4ac; x = (−b ± √Δ)/2a","x₁ + x₂ = −b/a; x₁x₂ = c/a"]],
+["Lượng giác",["sin²α + cos²α = 1","sin 2α = 2 sin α cos α","cos 2α = cos²α − sin²α","cos(a ± b) = cos a cos b ∓ sin a sin b","sin(a ± b) = sin a cos b ± cos a sin b","sin x = sin α ⇔ x = α + k2π hoặc x = π − α + k2π","cos x = cos α ⇔ x = ±α + k2π"]],
+["Cấp số cộng, cấp số nhân",["uₙ = u₁ + (n − 1)d","Sₙ = n(u₁ + uₙ)/2","uₙ = u₁·qⁿ⁻¹","Sₙ = u₁(1 − qⁿ)/(1 − q), q ≠ 1"]],
+["Mũ, lôgarit, đạo hàm",["logₐ(xy) = logₐx + logₐy","logₐ(x/y) = logₐx − logₐy","logₐxⁿ = n·logₐx","(xⁿ)′ = nxⁿ⁻¹; (sin x)′ = cos x; (cos x)′ = −sin x","(eˣ)′ = eˣ; (ln x)′ = 1/x"]],
+["Hình học",["Định lí cosin: a² = b² + c² − 2bc·cos A","Định lí sin: a/sin A = 2R","Diện tích tam giác: S = ½ab·sin C","Thể tích khối chóp: V = ⅓Bh; lăng trụ: V = Bh","Khối cầu: V = 4πR³/3; S = 4πR²"]]],
+"Vật lí":[
+["Động học, động lực học",["v = v₀ + at","s = v₀t + ½at²","v² − v₀² = 2as","F = ma; P = mg"]],
+["Năng lượng, động lượng",["A = F·s·cos α","Wđ = ½mv²; Wt = mgh","P = A/t","p = mv"]],
+["Dao động, sóng",["x = A cos(ωt + φ)","T = 2π/ω; f = 1/T","Con lắc lò xo: T = 2π√(m/k)","Con lắc đơn: T = 2π√(l/g)","λ = v/f"]],
+["Điện",["I = U/R","P = UI; A = UIt","F = k|q₁q₂|/r² (chân không)","I = E/(R + r)"]]],
+"Hóa học":[
+["Mol và nồng độ",["n = m/M","Khí ở đkc (25 °C, 1 bar): n = V/24,79","CM = n/V","C% = m(chất tan)·100%/m(dung dịch)","D = m/V"]],
+["Dung dịch và phản ứng",["pH = −log[H⁺]; pH + pOH = 14 (25 °C)","H% = lượng thực tế·100%/lượng lí thuyết","Bảo toàn khối lượng: tổng m chất phản ứng = tổng m sản phẩm","Bảo toàn electron: Σe cho = Σe nhận"]]]};
+function refPage(m){view="ref";setNarrow();try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+app.innerHTML=`<button class="ghost" id="back">← Về trang chủ</button><h1>Công thức ôn tập</h1><div class="chips">${Object.keys(REF).map(k=>`<button class="chip${k===m?" on":""}" data-s="${k}">${k}</button>`).join("")}</div>`+REF[m].map(([t,l],i)=>`<details class="card fx"${i?"":" open"}><summary>${t}</summary><ul>${l.map(x=>`<li>${x}</li>`).join("")}</ul></details>`).join("");
+document.getElementById("back").onclick=home;app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>refPage(b.dataset.s));scrollTo(0,0)}
 function renderList(){const tps=[...new Set(exams.filter(e=>(!fM||(e.mon||"Khác")===fM)&&(!fL||e.lop===fL)).map(e=>e.cd).filter(Boolean))];if(fC&&!tps.includes(fC))fC="";const k=fq.trim().toLowerCase(),L=exams.filter(e=>(!fM||(e.mon||"Khác")===fM)&&(!fL||e.lop===fL)&&(!fC||e.cd===fC)&&(!k||`${e.name} ${e.cd||""} ${e.mon||""} ${e.lop?"lớp "+e.lop:""}`.toLowerCase().includes(k)));
 document.getElementById("ttl").textContent=[fM,fL?"Lớp "+fL:""].filter(Boolean).join(" · ")||"Tất cả đề";document.getElementById("cnt").textContent=L.length+" đề";const tp=document.getElementById("tp");tp.innerHTML=tps.length?["",...tps].map(c=>`<button class="chip${c===fC?" on":""}" data-c="${esc(c)}">${c?esc(c):"Tất cả chủ đề"}</button>`).join(""):"";tp.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{fC=b.dataset.c;renderList()});
 const el=document.getElementById("list");el.innerHTML=L.length?L.map(e=>`<button class="pick" data-id="${esc(e.id)}" style="--h:${hue(e.mon)}"><span class="ic">${esc((e.mon||"Khác")[0].toUpperCase())}</span><span class="pt"><b>${esc(e.name)}</b><span class="meta"><span class="tag">${esc(e.mon||"Khác")}</span>${e.lop?`<span class="tag">Lớp ${esc(e.lop)}</span>`:""}${e.cd?`<span class="tag">${esc(e.cd)}</span>`:""}<span class="muted">${e.qs.length} câu · ${e.min} phút</span></span></span><span class="go">Làm bài →</span></button>`).join(""):`<div class="empty"><p><b>${exams.length?"Không tìm thấy đề phù hợp.":"Chưa có đề nào."}</b></p><p class="muted">${exams.length?"Thử đổi lớp, môn hoặc từ khóa tìm kiếm.":(admin?"Hãy thêm đề ở khung phía trên.":"Bạn quay lại sau nhé, đề mới sẽ sớm được thêm.")}</p></div>`;
@@ -436,6 +454,7 @@ input,textarea,.in{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
+<style>.fx{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}.fx summary{cursor:pointer;font-weight:700;min-height:28px}.fx ul{padding-left:18px;margin:8px 0 0}.fx li{margin:6px 0;overflow-wrap:anywhere}</style>
 <button id="sx"></button>
 <script>
 let AC,muted=false;try{muted=localStorage.getItem("ld_mute")==="1"}catch(e){}
