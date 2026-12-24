@@ -303,12 +303,12 @@ function start(e){clearInterval(t);if(e.id!=="nb"){try{history.replaceState(null
 app.innerHTML=`<div class="bar"><div class="bar1"><b class="bt">${esc(e.name)}</b><span class="timer" id="tm"></span><button class="main" id="sub">Nộp bài</button></div><div class="bar2"><span class="muted" id="pg">Đã làm 0/${N}</span><div class="qn">${e.qs.map((q,i)=>`<button class="qb" data-i="${i}" aria-label="Đến câu ${i+1}">${i+1}</button>`).join("")}</div></div></div>`+
 e.qs.map((q,i)=>`<div class="q" id="q${i}"><p><b>Câu ${i+1}.</b> ${esc(q.q)}</p>${q.o.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}"><span>${"ABCDEF"[j]}. ${esc(o)}</span></label>`).join("")}</div>`).join("")+`<button class="main" id="sub2">Nộp bài</button>`;
 const upd=()=>{document.getElementById("pg").textContent=`Đã làm ${ans.filter(a=>a!==null).length}/${N}`;app.querySelectorAll(".qb").forEach((b,i)=>b.classList.toggle("done",ans[i]!==null))};
-app.querySelectorAll("input").forEach(r=>r.onchange=()=>{const i=+r.name.slice(1);ans[i]=+r.value;document.getElementById("q"+i).classList.add("done");upd()});
+app.querySelectorAll("input").forEach(r=>r.onchange=()=>{const i=+r.name.slice(1);ans[i]=+r.value;sfx("pick");document.getElementById("q"+i).classList.add("done");upd()});
 app.querySelectorAll(".qb").forEach(b=>b.onclick=()=>document.getElementById("q"+b.dataset.i).scrollIntoView({behavior:"smooth",block:"start"}));
-const ask=()=>{const n=ans.filter(a=>a===null).length;if(n&&!document.getElementById("cf")){document.getElementById("sub2").insertAdjacentHTML("beforebegin",`<p id="cf" class="err">Còn ${n} câu chưa làm. Bấm “Nộp bài” lần nữa để nộp.</p>`);document.getElementById("cf").scrollIntoView({block:"center"})}else grade()};
+const ask=()=>{const n=ans.filter(a=>a===null).length;if(n&&!document.getElementById("cfw")){document.getElementById("sub2").insertAdjacentHTML("beforebegin",`<p id="cfw" class="err">Còn ${n} câu chưa làm. Bấm “Nộp bài” lần nữa để nộp.</p>`);document.getElementById("cfw").scrollIntoView({block:"center"})}else grade()};
 document.getElementById("sub").onclick=ask;document.getElementById("sub2").onclick=ask;tick();t=setInterval(tick,1000);scrollTo(0,0)}
 function tick(){const m=Math.floor(left/60),s=left%60;document.getElementById("tm").textContent=`${m}:${String(s).padStart(2,"0")}`;if(left--<=0)grade()}
-function grade(){clearInterval(t);view="result";setNarrow();const n=ex.qs.length,c=ex.qs.filter((q,i)=>ans[i]===q.a).length,s=Math.round(c/n*100)/10;
+function grade(){clearInterval(t);view="result";setNarrow();const n=ex.qs.length,c=ex.qs.filter((q,i)=>ans[i]===q.a).length,s=Math.round(c/n*100)/10;sfx(s>=5?"win":"lose");
 if(!ex.nb){db.collection("results").add({uid:me.uid,examId:ex.id,examName:ex.name,score:s,correct:c,total:n,nm:getName()||"",cl:clTag,wq:ex.qs.map((q,i)=>ans[i]===q.a?-1:i).filter(x=>x>=0),at:Date.now()}).catch(()=>{});updateBoard(c).catch(()=>{})}
 const list=nbGet();let add=0,rem=0;
 ex.qs.forEach((q,i)=>{const k=q.k||ex.id+"|"+i,at=list.findIndex(x=>x.k===k);
@@ -388,24 +388,64 @@ const g=new Chess();let sel=null,busy=false;
 const score=()=>g.board().flat().reduce((s,x)=>x?s+(x.color==="b"?1:-1)*V[x.type]:s,0);
 function search(d,a,b,max){if(g.in_checkmate())return max?-999-d:999+d;if(g.in_draw())return 0;if(!d)return score();
 for(const m of g.moves()){g.move(m);const s=search(d-1,a,b,!max);g.undo();if(max)a=Math.max(a,s);else b=Math.min(b,s);if(a>=b)break}return max?a:b}
-function ai(){let best=[],top=-1e9;for(const m of g.moves()){g.move(m);const s=search(2,-1e9,1e9,false);g.undo();if(s>top){top=s;best=[m]}else if(s===top)best.push(m)}g.move(best[Math.random()*best.length|0])}
+function ai(){let best=[],top=-1e9;for(const m of g.moves()){g.move(m);const s=search(2,-1e9,1e9,false);g.undo();if(s>top){top=s;best=[m]}else if(s===top)best.push(m)}return g.move(best[Math.random()*best.length|0])}
+function snd(m){sfx(g.in_checkmate()?(g.turn()==="w"?"lose":"win"):g.in_check()?"check":m&&m.captured?"capture":"move")}
 function draw(){v.textContent="";el("p",g.in_checkmate()?(g.turn()==="w"?"Máy thắng!":"Bạn thắng!"):g.in_draw()?"Hòa!":busy?"Máy đang nghĩ…":g.in_check()?"Bạn đang bị chiếu!":"Bạn cầm quân trắng",v);
 const bd=el("div","",v);bd.className="bd8";const to=sel?g.moves({square:sel,verbose:true}).map(m=>m.to):[];
 g.board().forEach((row,r)=>row.forEach((x,c)=>{const sq="abcdefgh"[c]+(8-r),b=el("button",x?P[x.type]+"\uFE0E":"",bd,()=>tap(sq));b.className=[(r+c)%2?"d":"",x?x.color:"",sq===sel?"s":"",to.includes(sq)?"t":""].join(" ")}));
+el("button","Đi lại",v,()=>{if(!busy&&g.history().length){g.undo();if(g.turn()==="b")g.undo();sel=null;sfx("move");draw()}}).className="ghost sm";
 el("button","Ván mới",v,()=>{if(!busy){g.reset();sel=null;draw()}}).className="ghost sm"}
-function tap(sq){if(busy||g.game_over())return;if(sel&&g.move({from:sel,to:sq,promotion:"q"})){sel=null;busy=!g.game_over();draw();if(busy)setTimeout(()=>{if(id!==run)return;ai();busy=false;draw()},100);return}
-const x=g.get(sq);sel=x&&x.color==="w"?sq:null;draw()}
+function tap(sq){if(busy||g.game_over())return;const mv=sel&&g.move({from:sel,to:sq,promotion:"q"});if(mv){snd(mv);sel=null;busy=!g.game_over();draw();if(busy)setTimeout(()=>{if(id!==run)return;snd(ai());busy=false;draw()},100);return}
+const x=g.get(sq);sel=x&&x.color==="w"?sq:null;if(sel)sfx("pick");draw()}
 draw()}
-function memo(v,id){const a=["🍎","🚀","⚽","🐱","🌵","🎸","📚","🌙"],c=[...a,...a].sort(()=>Math.random()-.5);v.textContent="";const info=el("p","Tìm 8 cặp giống nhau",v),grid=el("div","",v);grid.className="mm";let open=[],moves=0,found=0;
-c.forEach(s=>{const b=el("button","?",grid,()=>{if(b.textContent!=="?"||open.length===2)return;b.textContent=s;open.push(b);if(open.length<2)return;moves++;
-if(open[0].textContent===s){open=[];found++;info.textContent=found===8?"Xong sau "+moves+" lượt!":"Đúng "+found+"/8"}else setTimeout(()=>{open.forEach(x=>x.textContent="?");open=[]},700)})})}
-function math(v){v.textContent="";const info=el("p","60 giây, gõ đáp án rồi nhấn Enter",v),q=el("h2","",v),i=el("input","",v);i.className="in";i.type="number";let ans,score=0,t=60;
+function memo(v,id){const a=["🍎","🚀","⚽","🐱","🌵","🎸","📚","🌙"],c=[...a,...a];for(let k=c.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[c[k],c[j]]=[c[j],c[k]]}v.textContent="";const info=el("p","Tìm 8 cặp giống nhau",v),grid=el("div","",v);grid.className="mm";let open=[],moves=0,found=0;
+c.forEach(s=>{const b=el("button","?",grid,()=>{if(b.textContent!=="?"||open.length===2)return;b.textContent=s;b.classList.add("up");sfx("pick");open.push(b);if(open.length<2)return;moves++;
+if(open[0].textContent===s){open=[];found++;sfx(found===8?"win":"correct");info.textContent=found===8?"Xong sau "+moves+" lượt!":"Đúng "+found+"/8"}else setTimeout(()=>{if(id!==run)return;sfx("wrong");open.forEach(x=>{x.textContent="?";x.classList.remove("up")});open=[]},700)})})}
+function math(v){v.textContent="";const info=el("p","60 giây, gõ đáp án rồi bấm Trả lời",v),q=el("h2","",v),i=el("input","",v);i.className="in";i.type="number";i.inputMode="numeric";const go=el("button","Trả lời",v);go.className="main";let ans,score=0,t=60;
 const next=()=>{const x=2+(Math.random()*11|0),y=2+(Math.random()*11|0),o=Math.random()*3|0;ans=[x+y,x,x*y][o];q.textContent=[x+" + "+y,(x+y)+" − "+y,x+" × "+y][o]+" = ?";i.value="";i.focus()};
-i.onkeydown=e=>{if(e.key==="Enter"&&t>0&&i.value!==""){if(+i.value===ans)score++;next()}};next();
-timer=setInterval(()=>{info.textContent="Còn "+(--t)+" giây · Điểm: "+score;if(t<=0){clearInterval(timer);i.disabled=true;q.textContent="Hết giờ! Bạn được "+score+" điểm"}},1000)}
+const send=()=>{if(t>0&&i.value!==""){const ok=+i.value===ans;if(ok)score++;sfx(ok?"correct":"wrong");next()}};go.onclick=send;i.onkeydown=e=>{if(e.key==="Enter")send()};next();
+timer=setInterval(()=>{info.textContent="Còn "+(--t)+" giây · Điểm: "+score;if(t<=0){clearInterval(timer);sfx("win");i.disabled=go.disabled=true;q.textContent="Hết giờ! Bạn được "+score+" điểm"}},1000)}
 const close=()=>{stop();$("gp").hidden=true;$("gv").textContent=""};
 $("gb").onclick=()=>{if($("sub"))return alert("Nộp bài xong rồi mới chơi nhé.");$("gp").style.background=getComputedStyle(document.body).backgroundColor;$("gp").hidden=false};
 $("gx").onclick=close;document.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{stop();({chess,memo,math})[b.dataset.g]($("gv"),run)})})();
+</script>
+<style>
+#sx{position:fixed;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:75;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);padding:0}
+#cb,#gb{bottom:calc(16px + env(safe-area-inset-bottom,0px));min-height:44px}
+#gb{left:124px}
+body:has(#sub) #cb,body:has(#sub) #gb{display:none}
+main,main.wide{padding-bottom:96px}
+.ov{z-index:80}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.96)}
+#gp{padding:calc(12px + env(safe-area-inset-top,0px)) 8px 80px}
+#gp>button{min-height:44px;margin:3px}
+.bd8{width:min(100%,420px,70vh);margin:0 auto 10px;border:3px solid var(--ink);border-radius:6px;overflow:hidden}
+.bd8 button{min-width:0;min-height:0;overflow:hidden;border-radius:0;font-size:min(9.5vw,40px,7vh)}
+.bd8 button:active{transform:none}
+.mm button{min-width:0;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+.mm button.up{background:color-mix(in srgb,var(--blue) 18%,var(--card));border-color:var(--blue)}
+#gv h2{font-size:2.2rem}#gv .in{text-align:center;font-size:1.6rem}#gv .main{width:100%;min-height:48px}
+@media (max-width:720px){
+input,textarea,.in{font-size:16px}
+.hero{padding:16px}.hero p,.feat{display:none}
+.chips.mob{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips.mob .chip{flex:none}
+.chip,.nvb,.tb,.sm{min-height:42px}
+.qb{min-width:42px;height:42px}
+.acct .sm{font-size:.75rem;padding:4px 8px}
+}
+@media (prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+<button id="sx"></button>
+<script>
+let AC,muted=false;try{muted=localStorage.getItem("ld_mute")==="1"}catch(e){}
+function sfx(type){if(muted)return;
+const N={click:[520],pick:[660],move:[330],capture:[260,180],check:[740,740],correct:[660,880],wrong:[220,165],win:[523,659,784,1047],lose:[392,330,262]}[type];
+try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();
+N.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),a=AC.currentTime+i*.09;o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.18,a);g.gain.exponentialRampToValueAtTime(.001,a+.12);o.connect(g).connect(AC.destination);o.start(a);o.stop(a+.13)})}catch(e){}}
+(()=>{const b=document.getElementById("sx"),draw=()=>{b.textContent=muted?"🔇":"🔊";b.setAttribute("aria-label",muted?"Bật âm thanh":"Tắt âm thanh")};draw();
+b.onclick=()=>{muted=!muted;try{localStorage.setItem("ld_mute",muted?"1":"0")}catch(e){}draw();sfx("pick")};
+document.addEventListener("click",e=>{const x=e.target.closest("button");if(x&&x!==b&&!x.closest("#gv")&&x.id!=="sub"&&x.id!=="sub2")sfx("click")},true)})();
 </script>
 </body>
 </html>
