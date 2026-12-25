@@ -83,6 +83,7 @@ textarea,.in{width:100%;background:var(--bg);border:1.5px solid var(--line);bord
 @media (max-width:720px){.opt{padding:13px 12px;border-color:var(--line);margin:6px 0}.q{padding-left:8px}}
 .pb{flex:none;width:64px;height:6px;background:var(--grid);border-radius:4px;overflow:hidden}.pb i{display:block;height:100%;background:var(--teal)}
 .lbl b{flex:none;font-size:.85rem;min-width:36px;text-align:right}
+.fill{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:8px;background:transparent;color:inherit}
 </style>
 </head>
 <body>
@@ -195,7 +196,7 @@ const el=document.getElementById("list");el.innerHTML=L.length?L.map(e=>`<button
 el.querySelectorAll(".pick").forEach(b=>b.onclick=()=>start(exams.find(e=>e.id===b.dataset.id)))}
 let xrows=null,xmsg="",xerr=false;
 function setX(m,bad){xmsg=m;xerr=!!bad;const s=document.getElementById("xms");if(s){s.textContent=m;s.className=bad?"err":"muted"}}
-function tpl(){const ws=XLSX.utils.aoa_to_sheet([["Câu hỏi","A","B","C","D","Đáp án (A/B/C/D)","Lời giải"],["2 + 3 bằng bao nhiêu?","4","5","6","7","B","2 + 3 = 5"],["Thủ đô của Việt Nam là?","Huế","Hà Nội","Đà Nẵng","Cần Thơ","B","Hà Nội là thủ đô của Việt Nam."]]);
+function tpl(){const ws=XLSX.utils.aoa_to_sheet([["Câu hỏi","A","B","C","D","Đáp án (A/B/C/D)","Lời giải"],["2 + 3 bằng bao nhiêu?","4","5","6","7","B","2 + 3 = 5"],["7 × 8 = ? (câu điền: để trống A–D)","","","","","56","7 × 8 = 56"],["Thủ đô của Việt Nam là?","Huế","Hà Nội","Đà Nẵng","Cần Thơ","B","Hà Nội là thủ đô của Việt Nam."]]);
 ws["!cols"]=[{wch:50},{wch:20},{wch:20},{wch:20},{wch:20},{wch:18},{wch:50}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"De");XLSX.writeFile(wb,"mau-de.xlsx")}
 function readFile(f){return new Promise((res,rej)=>{const r=new FileReader(),csv=/\.csv$/i.test(f.name);
 r.onload=()=>{try{let wb;if(csv){const t=String(r.result),l=t.split(/\r?\n/)[0]||"",fs=l.split(";").length>l.split(",").length?";":",";wb=XLSX.read(t,{type:"string",FS:fs})}else wb=XLSX.read(r.result,{type:"array"});
@@ -206,6 +207,7 @@ rows.slice(1).forEach((r,i)=>{const n=i+2,c=r.map(v=>String(v??"").trim());if(c.
 const q=c[0];let o=c.slice(1,5);while(o.length&&!o[o.length-1])o.pop();
 const m=(c[5]||"").toUpperCase().match(/[A-D1-4]/),a=m?("ABCD".indexOf(m[0])>=0?"ABCD".indexOf(m[0]):+m[0]-1):-1;
 if(!q)return errs.push(`Dòng ${n}: thiếu câu hỏi.`);
+if(!o.length){if(!c[5])return errs.push(`Dòng ${n}: câu điền đáp án thiếu cột “Đáp án”.`);qs.push({q,o:[],a:c[5],e:c[6]||""});return}
 if(o.length<2||o.some(x=>!x))return errs.push(`Dòng ${n}: cần ít nhất 2 đáp án và không để trống giữa chừng.`);
 if(a<0||a>=o.length)return errs.push(`Dòng ${n}: cột “Đáp án” phải là A, B, C hoặc D (và có nội dung).`);
 qs.push({q,o,a,e:c[6]||""})});return{qs,errs}}
@@ -225,6 +227,7 @@ if(keyMode||/^(?:bảng\s+)?đáp\s*án\s*[:：\-]?$/i.test(l)){if(!keyMode){pus
 let m=l.match(/^(?:(câu|question)\s*)?(\d+)\s*[\.:\)]\s*(.*)$/i);
 if(m&&(m[1]||+m[2]===lastN+1)){push();lastN=+m[2];cur={n:lastN,q:m[3],o:[],a:-1,e:""};field="q";continue}
 if(!cur)continue;
+if(!cur.o.length&&(m=l.match(/^(?:đáp\s*án|đáp\s*số|đ\/?a|answer)\s*(?:đúng)?\s*[:：]\s*(.+)$/i))){cur.r=m[1].trim();field=null;continue}
 if(m=l.match(/^(?:đáp\s*án|đáp\s*số|đ\/?a|answer)\s*(?:đúng)?\s*[:：\-]?\s*([A-D])(?![a-zà-ỹ])/i)){cur.a="ABCD".indexOf(m[1].toUpperCase());field=null;continue}
 if((m=l.match(/^(?:lời\s*giải|giải\s*thích|hướng\s*dẫn\s*giải)(?:\s*chi\s*tiết)?\s*[:：\-]?\s*(.*)$/i))||(m=l.match(/^giải\s*[:：]\s*(.*)$/i))){cur.e=m[1];field="e";continue}
 if(/^(?:[A-D]\s*[\.\)]|[a-d]\s*\))/.test(l)){const ms=[...l.matchAll(/(?:^|\s)([A-Da-d])\s*[\.\)]\s*/g)],cuts=[];let exp=null;
@@ -235,10 +238,14 @@ push();
 qs.forEach(q=>{if(q.a<0&&key[q.n]!==undefined)q.a=key[q.n]});
 const out=[];qs.forEach(q=>{const t=q.q.trim();
 if(!t)return errs.push(`Câu ${q.n}: thiếu nội dung câu hỏi.`);
+if(!q.o.length&&q.r){out.push({q:t,o:[],a:q.r,e:q.e.trim()});return}
 if(q.o.length<2||q.o.some(x=>!x))return errs.push(`Câu ${q.n}: cần ít nhất 2 đáp án A, B, ...`);
 if(q.a<0||q.a>=q.o.length)return errs.push(`Câu ${q.n}: thiếu hoặc sai “Đáp án”.`);
 out.push({q:t,o:q.o,a:q.a,e:q.e.trim()})});return{qs:out,errs}}
-function valid(x){return x&&typeof x.q=="string"&&Array.isArray(x.o)&&x.o.length>=2&&Number.isInteger(x.a)&&x.a>=0&&x.a<x.o.length}
+const norm=v=>String(v).normalize("NFC").toLowerCase().replace(/\s+/g," ").trim().replace(/\.$/,"");
+const num=v=>{const x=v.replace(/\s/g,"").replace(/−/g,"-").replace(",",".");return /^-?\d+(\.\d+)?$/.test(x)?+x:null};
+function okQ(q,v){if(v===null||v===undefined)return false;if(q.o.length)return v===q.a;const u=norm(v);return String(q.a).split("|").some(k=>{const c=norm(k);return c===u||(num(c)!==null&&num(c)===num(u))})}
+function valid(x){if(!x||typeof x.q!="string"||!Array.isArray(x.o))return false;if(!x.o.length)return typeof x.a=="string"&&!!x.a.trim();return x.o.length>=2&&Number.isInteger(x.a)&&x.a>=0&&x.a<x.o.length}
 async function addExam(){const ms=document.getElementById("ms");try{const d=JSON.parse(document.getElementById("js").value);
 if(!d.name||!Array.isArray(d.qs)||!d.qs.every(valid))throw new Error("Mã đề không đúng định dạng.");
 await db.collection("exams").add({name:String(d.name),mon:String(d.mon||""),lop:String(d.lop||""),cd:String(d.cd||""),min:Math.max(5,+d.min||45),qs:d.qs,created:Date.now()});ms.textContent="Đã thêm đề.";document.getElementById("js").value=""}
@@ -320,18 +327,19 @@ function nbStart(){const a=nbGet().sort((x,y)=>(y.w||1)-(x.w||1)||(y.at||0)-(x.a
 start({id:"nb",nb:true,name:"Luyện lại câu sai",min:Math.max(5,Math.ceil(a.length*1.5)),qs:a.map(x=>({q:x.q,o:x.o,a:x.a,e:x.e,k:x.k}))})}
 function start(e){clearInterval(t);if(e.id!=="nb"){try{history.replaceState(null,"","#de="+encodeURIComponent(e.id)+(clTag?"&cl="+encodeURIComponent(clTag):""));document.title=e.name+" – Luyện Đề Thi"}catch(x){}}view="exam";setNarrow();ex=e;ans=Array(e.qs.length).fill(null);left=e.min*60;const N=e.qs.length;
 app.innerHTML=`<div class="bar"><div class="bar1"><b class="bt">${esc(e.name)}</b><span class="timer" id="tm"></span><button class="main" id="sub">Nộp bài</button></div><div class="bar2"><span class="muted" id="pg">Đã làm 0/${N}</span><div class="qn">${e.qs.map((q,i)=>`<button class="qb" data-i="${i}" aria-label="Đến câu ${i+1}">${i+1}</button>`).join("")}</div></div></div>`+
-e.qs.map((q,i)=>`<div class="q" id="q${i}"><p><b>Câu ${i+1}.</b> ${esc(q.q)}</p>${q.o.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}"><span>${"ABCDEF"[j]}. ${esc(o)}</span></label>`).join("")}</div>`).join("")+`<button class="main" id="sub2">Nộp bài</button>`;
+e.qs.map((q,i)=>`<div class="q" id="q${i}"><p><b>Câu ${i+1}.</b> ${esc(q.q)}</p>${q.o.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}"><span>${"ABCDEF"[j]}. ${esc(o)}</span></label>`).join("")}${q.o.length?"":`<input type="text" class="fill" data-i="${i}" placeholder="Nhập đáp án" autocomplete="off" aria-label="Đáp án câu ${i+1}">`}</div>`).join("")+`<button class="main" id="sub2">Nộp bài</button>`;
 const upd=()=>{document.getElementById("pg").textContent=`Đã làm ${ans.filter(a=>a!==null).length}/${N}`;app.querySelectorAll(".qb").forEach((b,i)=>b.classList.toggle("done",ans[i]!==null))};
-app.querySelectorAll("input").forEach(r=>r.onchange=()=>{const i=+r.name.slice(1);ans[i]=+r.value;sfx("pick");document.getElementById("q"+i).classList.add("done");upd()});
+app.querySelectorAll(".fill").forEach(f=>{const i=+f.dataset.i;f.oninput=()=>{ans[i]=f.value.trim()?f.value:null;document.getElementById("q"+i).classList.toggle("done",ans[i]!==null);upd()};f.onchange=()=>{if(ans[i]!==null)sfx("pick")}});
+app.querySelectorAll("input[type=radio]").forEach(r=>r.onchange=()=>{const i=+r.name.slice(1);ans[i]=+r.value;sfx("pick");document.getElementById("q"+i).classList.add("done");upd()});
 app.querySelectorAll(".qb").forEach(b=>b.onclick=()=>document.getElementById("q"+b.dataset.i).scrollIntoView({behavior:"smooth",block:"start"}));
 const ask=()=>{const n=ans.filter(a=>a===null).length;if(n&&!document.getElementById("cfw")){document.getElementById("sub2").insertAdjacentHTML("beforebegin",`<p id="cfw" class="err">Còn ${n} câu chưa làm. Bấm “Nộp bài” lần nữa để nộp.</p>`);document.getElementById("cfw").scrollIntoView({block:"center"})}else grade()};
 document.getElementById("sub").onclick=ask;document.getElementById("sub2").onclick=ask;tick();t=setInterval(tick,1000);scrollTo(0,0)}
 function tick(){const m=Math.floor(left/60),s=left%60;document.getElementById("tm").textContent=`${m}:${String(s).padStart(2,"0")}`;if(left--<=0)grade()}
-function grade(){clearInterval(t);view="result";setNarrow();const n=ex.qs.length,c=ex.qs.filter((q,i)=>ans[i]===q.a).length,s=Math.round(c/n*100)/10;sfx(s>=5?"win":"lose");
-if(!ex.nb){db.collection("results").add({uid:me.uid,examId:ex.id,examName:ex.name,score:s,correct:c,total:n,nm:getName()||"",cl:clTag,wq:ex.qs.map((q,i)=>ans[i]===q.a?-1:i).filter(x=>x>=0),at:Date.now()}).catch(()=>{});updateBoard(c).catch(()=>{})}
+function grade(){clearInterval(t);view="result";setNarrow();const n=ex.qs.length,c=ex.qs.filter((q,i)=>okQ(q,ans[i])).length,s=Math.round(c/n*100)/10;sfx(s>=5?"win":"lose");
+if(!ex.nb){db.collection("results").add({uid:me.uid,examId:ex.id,examName:ex.name,score:s,correct:c,total:n,nm:getName()||"",cl:clTag,wq:ex.qs.map((q,i)=>okQ(q,ans[i])?-1:i).filter(x=>x>=0),at:Date.now()}).catch(()=>{});updateBoard(c).catch(()=>{})}
 const list=nbGet();let add=0,rem=0;
 ex.qs.forEach((q,i)=>{const k=q.k||ex.id+"|"+i,at=list.findIndex(x=>x.k===k);
-if(ans[i]===q.a){if(at>=0){list.splice(at,1);rem++}}
+if(okQ(q,ans[i])){if(at>=0){list.splice(at,1);rem++}}
 else if(ans[i]!==null){if(at>=0){list[at].w=(list[at].w||1)+1;list[at].at=Date.now()}else{list.unshift({k,n:ex.name,q:q.q,o:q.o,a:q.a,e:q.e||"",w:1,at:Date.now()});add++}}});
 nbSet(list);
 const dys=lsGet(DK),tk=dkey(new Date());if(!dys.includes(tk)){dys.push(tk);lsSet(DK,dys,400)}
@@ -340,8 +348,8 @@ const had=lsGet(BK),fresh=earned().filter(x=>!had.includes(x));if(fresh.length)l
 const bad=n-c,msg=ex.nb?(rem?`Đã xóa ${rem} câu làm đúng khỏi Sổ câu sai.`:""):(add?`Đã lưu ${add} câu sai vào Sổ câu sai để ôn lại.`:"");
 app.innerHTML=`<h1>Kết quả</h1><div class="score">${s}</div><p style="text-align:center">Đúng ${c}/${n} câu</p>`+(msg?`<p class="note muted" style="text-align:center">${msg}</p>`:"")+`<p class="note" style="text-align:center">🔥 Chuỗi ${streak()} ngày liên tiếp${fresh.length?` · 🏆 Huy hiệu mới: ${fresh.join(", ")}`:""}</p>`+
 (bad?`<div class="chips"><button class="chip on" data-f="all">Tất cả (${n})</button><button class="chip" data-f="bad">Chỉ câu sai / chưa làm (${bad})</button></div>`:`<p style="text-align:center"><b>Bạn làm đúng hết 🎉</b></p>`)+`<div id="rv">`+
-ex.qs.map((q,i)=>{const st=ans[i]===q.a?"ok":ans[i]===null?"skip":"bad",lb={ok:"✓ Đúng",skip:"Chưa làm",bad:"✗ Sai"}[st];
-return `<div class="q ${st==="ok"?"ok":"bad"}"><p><b>Câu ${i+1}.</b> ${esc(q.q)} <span class="bd ${st}">${lb}</span></p>${q.o.map((o,j)=>`<div class="opt ${j===q.a?"right":ans[i]===j?"wrong":""}"><span>${"ABCDEF"[j]}. ${esc(o)}${j===q.a?` <b class="tg">✓ Đáp án đúng</b>`:ans[i]===j?` <b class="tg">Bạn chọn</b>`:""}</span></div>`).join("")}${q.e?`<div class="lg"><b>💡 Lời giải</b><p>${esc(q.e)}</p></div>`:""}</div>`}).join("")+
+ex.qs.map((q,i)=>{const st=okQ(q,ans[i])?"ok":ans[i]===null?"skip":"bad",lb={ok:"✓ Đúng",skip:"Chưa làm",bad:"✗ Sai"}[st];
+return `<div class="q ${st==="ok"?"ok":"bad"}"><p><b>Câu ${i+1}.</b> ${esc(q.q)} <span class="bd ${st}">${lb}</span></p>${q.o.map((o,j)=>`<div class="opt ${j===q.a?"right":ans[i]===j?"wrong":""}"><span>${"ABCDEF"[j]}. ${esc(o)}${j===q.a?` <b class="tg">✓ Đáp án đúng</b>`:ans[i]===j?` <b class="tg">Bạn chọn</b>`:""}</span></div>`).join("")}${q.o.length?"":`<p>Bạn điền: <b>${esc(ans[i]??"(bỏ trống)")}</b><br>✓ Đáp án đúng: <b>${esc(String(q.a).split("|").join(" hoặc "))}</b></p>`}${q.e?`<div class="lg"><b>💡 Lời giải</b><p>${esc(q.e)}</p></div>`:""}</div>`}).join("")+
 `</div>`+affHTML()+`<button class="main" id="again">${ex.nb?"Luyện tiếp câu sai":"Làm lại"}</button> <button class="ghost" id="back">Chọn đề khác</button>${ex.nb?"":` <button class="ghost" id="shr">📤 Chia sẻ kết quả</button>`}`+(!ex.nb&&list.length?` <button class="ghost" id="nbr">📓 Luyện lại câu sai (${list.length})</button>`:"");
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));document.getElementById("rv").classList.toggle("onlybad",b.dataset.f==="bad")});
 document.getElementById("again").onclick=()=>ex.nb?nbStart():start(ex);document.getElementById("back").onclick=home;const sh=document.getElementById("shr");if(sh)sh.onclick=()=>shareRes(sh,s,c,n);const nr=document.getElementById("nbr");if(nr)nr.onclick=nbStart;scrollTo(0,0)}
