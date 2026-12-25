@@ -112,7 +112,8 @@ firebase.initializeApp(firebaseConfig);const auth=firebase.auth(),db=firebase.fi
 const app=document.getElementById("app"),site=document.getElementById("site"),foot=document.getElementById("foot"),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let me=null,admin=false,exams=[],ex,ans,t,left,view="home";
 function setNarrow(){site.innerHTML="";foot.innerHTML="";app.className=""}
-function head(){setNarrow();return `<div class="top"><span class="brand">${LOGO}<span><b>Luyện Đề Thi</b></span></span>${admin?`<span class="muted">Giáo viên: ${esc(me.displayName)} <button class="ghost sm" id="out">Đăng xuất</button></span>`:`<button class="ghost sm" id="tl">Giáo viên đăng nhập</button>`}</div>`}
+function countdown(){const v=new Date(Date.now()+25200000),d=Math.round((Date.UTC(2027,5,11)-Date.UTC(v.getUTCFullYear(),v.getUTCMonth(),v.getUTCDate()))/86400000);return d<0?"":`<div style="margin:10px 0;padding:12px;border-radius:12px;border:1.5px solid var(--blue);text-align:center">⏳ ${d?`Còn <b style="font-size:22px">${d}</b> ngày nữa đến`:"<b>Hôm nay là</b>"} kỳ thi tốt nghiệp THPT 2027 <small>(dự kiến 11–12/6)</small></div>`}
+function head(){setNarrow();return countdown()+`<div class="top"><span class="brand">${LOGO}<span><b>Luyện Đề Thi</b></span></span>${admin?`<span class="muted">Giáo viên: ${esc(me.displayName)} <button class="ghost sm" id="out">Đăng xuất</button></span>`:`<button class="ghost sm" id="tl">Giáo viên đăng nhập</button>`}</div>`}
 function bindHead(){const o=document.getElementById("out"),l=document.getElementById("tl");if(o)o.onclick=()=>auth.signOut();if(l)l.onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>alertMsg(e.message))}
 function alertMsg(m){app.insertAdjacentHTML("beforeend",`<p class="err">${esc(m)}</p>`)}
 let fM="",fL="",fq="",fC="";
@@ -474,6 +475,17 @@ N.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),a=AC.currentTi
 (()=>{const b=document.getElementById("sx"),draw=()=>{b.textContent=muted?"🔇":"🔊";b.setAttribute("aria-label",muted?"Bật âm thanh":"Tắt âm thanh")};draw();
 b.onclick=()=>{muted=!muted;try{localStorage.setItem("ld_mute",muted?"1":"0")}catch(e){}draw();sfx("pick")};
 document.addEventListener("click",e=>{const x=e.target.closest("button");if(x&&x!==b&&!x.closest("#gv")&&x.id!=="sub"&&x.id!=="sub2")sfx("click")},true)})();
+</script>
+<div id="onl" hidden style="position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;background:#166534;color:#fff;border-radius:99px;padding:6px 12px;font-size:13px;pointer-events:none"></div>
+<script>
+(()=>{const el=document.getElementById("onl"),au=firebase.auth();let last=0;
+async function beat(){const u=au.currentUser;if(!u||document.hidden||Date.now()-last<60000)return;last=Date.now();
+try{await firebase.firestore().collection("online").doc(u.uid).set({at:firebase.firestore.FieldValue.serverTimestamp()});
+const url="https://firestore.googleapis.com/v1/projects/"+firebase.app().options.projectId+"/databases/(default)/documents:runAggregationQuery";
+const r=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+await u.getIdToken(),"Content-Type":"application/json"},body:JSON.stringify({structuredAggregationQuery:{structuredQuery:{from:[{collectionId:"online"}],where:{fieldFilter:{field:{fieldPath:"at"},op:"GREATER_THAN",value:{timestampValue:new Date(Date.now()-300000).toISOString()}}}},aggregations:[{alias:"n",count:{}}]}})});
+if(!r.ok)throw new Error(r.status);const n=+(await r.json())[0].result.aggregateFields.n.integerValue;
+el.textContent="🟢 "+Math.max(1,n)+" người đang online";el.hidden=false}catch(e){el.hidden=true;console.warn("online:",e.message)}}
+au.onAuthStateChanged(()=>{last=0;beat()});setInterval(beat,120000);document.addEventListener("visibilitychange",beat)})();
 </script>
 </body>
 </html>
